@@ -3,7 +3,7 @@
 製品 → 成分（SDS の文から読み取り・旧い政令番号の直し）→ 照合 → 使用量 → 取扱量と届出の目安 → 排出量 → 届出書の印刷・CSV
 → WDS の作成（台帳から引用）・版 2・印刷 → 検索 → スマホ幅。
   tests/serve_local.sh 18401 demo &   のあとで   /usr/bin/python3 tests/e2e.py [URL]
-公開したデモにも使える: /usr/bin/python3 tests/e2e.py https://proto.exbridge.jp/kprtr/kprtr.php
+公開したデモにも使える: /usr/bin/python3 tests/e2e.py https://proto.exbridge.jp/kprtr/kprtr.php --ai（--ai で AI の下書きも試す）
 撮影は outputs/shots/e2e_*.png。
 """
 import pathlib
@@ -12,7 +12,9 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18401/kprtr.php"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+AI = "--ai" in sys.argv   # AI の下書きも試す（デモの AI につながっているとき）
+URL = ARGS[0] if ARGS else "http://127.0.0.1:18401/kprtr.php"
 LP = URL.rsplit("/", 1)[0] + "/"
 SHOTS = pathlib.Path(__file__).resolve().parent.parent / "outputs" / "shots"
 SHOTS.mkdir(parents=True, exist_ok=True)
@@ -64,7 +66,7 @@ with sync_playwright() as p:
     page.goto(LP)
     check("題名に PRTR と WDS", all(k in page.title() for k in ("PRTR", "WDS", "廃棄物データシート")), True)
     check("noindex が無い", page.locator("meta[name=robots][content*=noindex]").count(), 0)
-    check("「無料」と書いていない", "無料" in page.inner_text("body"), False)
+    check("説明のページに「無料」と書いていない（共通の販売代理の案内 partner-bar.js は除く）", "無料" in ctx.request.get(LP).text(), False)
     page.click("a.btn:has-text('デモを開く')")
     page.wait_for_url(re.compile(r"kprtr\.php"))
 
@@ -80,6 +82,19 @@ with sync_playwright() as p:
     check("トルエン 1,865 kg（見本の手計算）", kg(page, "トルエン"), "1,865")
     check("ニッケル化合物 540 kg は特定第一種の目安 500 kg 以上", "目安以上" in page.locator("tr", has=page.locator("b", has_text="ニッケル化合物")).first.inner_text(), True)
     check("鉛 0.08% は下限（0.1%）未満なので入れない", "含有率が少ないので入れていない成分（1）" in page.inner_text("body"), True)
+
+    if AI:
+        print("■ AI の下書き（SDS を貼る）")
+        page.goto(URL + "?p=product_edit")
+        open_details(page)
+        page.fill("textarea[name=sds_text]", SDS.replace("試験用塗料C", "試験用塗料D"))
+        page.click("button[name=act][value=ai]")
+        page.wait_for_load_state(timeout=180000)
+        check("AI：製品名", page.locator("input[name=name]").input_value(), "試験用塗料D")
+        names = page.locator("input[name='c_name[]']").evaluate_all("els => els.map(e => e.value)")
+        nos = page.locator("input[name='c_no[]']").evaluate_all("els => els.map(e => e.value)")
+        check("AI：トルエンが入り、旧い政令番号は 1-347 に直る", "トルエン" in names and nos[names.index("トルエン")] == "1-347", True)
+        page.screenshot(path=str(SHOTS / "e2e_ai.png"), full_page=True)
 
     print("■ 製品を足す（SDS の文から読み取り）")
     page.goto(URL + "?p=product_edit")

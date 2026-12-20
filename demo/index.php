@@ -3,7 +3,7 @@
 $base = is_file(__DIR__ . '/kprtr_substances.php') ? __DIR__ : dirname((string)$_SERVER['SCRIPT_FILENAME']);   // 手元の試験ではリンクで置くので、開いた場所の表を読む
 require $base . '/kprtr_substances.php'; require $base . '/kprtr_seido.php';
 $url = 'https://proto.exbridge.jp/kprtr/';
-$kapp = '';   // kappstore の商品ID（出品したら入れる）
+$kapp = 'c2125a1850107084';   // kappstore の商品ID
 $title = 'PRTR届出の集計とWDS（廃棄物データシート）の作成｜化管法の対象物質の照合と年間取扱量（Kurage PRTR・WDS 台帳）';
 $desc = '化管法（PRTR）の届出の集計と、産業廃棄物の WDS（廃棄物データシート）の作成・管理をする業務システムのデモです。製品の成分を第一種指定化学物質（政令番号・管理番号）と照合し、年度・事業所ごとの年間取扱量と届出の要件の目安、排出量・移動量の記録、届出書の下書きの印刷・CSV、環境省の WDS 様式（第3版）での作成と版の管理まで。';
 $share = '【Kurage PRTR・WDS 台帳】PRTR の届出の集計（化管法の対象物質の照合・年間取扱量・排出量と移動量）と、WDS（廃棄物データシート）の作成・版の管理をする業務システムのデモ。';
