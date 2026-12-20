@@ -1,0 +1,5 @@
+# heteml など、PHP のバージョンを .htaccess で選ぶサーバーではここで PHP 8 を指定する（サーバーの書式に合わせる）
+# AddHandler php-script .php
+<FilesMatch "(_config\.php|\.sqlite.*)$">
+Require all denied
+</FilesMatch>

@@ -1,0 +1,16 @@
+<?php
+/** Kurage PRTR・WDS 台帳 の設定。このファイルを kprtr_config.php という名前で、kprtr.php と同じ場所に置く。 */
+define('KP_ORG_NAME', '株式会社サンプル');               // 画面と印刷に出す会社の名前（届出書の下書きの事業者の名称）
+define('KP_PASS', 'ここを長い合言葉に変える');           // 入る合言葉（空のままでは入れない）
+define('KP_MAX_MB', 20);                                // SDS の PDF の上限（MB）。php.ini の upload_max_filesize・post_max_size も合わせる
+
+// 目安の量のこの割合を超えたら「目安に近い」に出す（初め 0.8）
+define('KP_NEAR', 0.8);
+
+// SDS の本文から成分の下書きを作る AI（OpenAI 互換の chat/completions）。空なら AI のボタンは出ない（docs/02_ai_mcp.md）
+// 社内の Ollama なら 'http://ollama のサーバー:11434/v1/chat/completions'、モデルは 'gemma3:12b' など
+define('KP_AI_URL', '');
+define('KP_AI_KEY', '');
+define('KP_AI_MODEL', '');
+
+define('KP_API_TOKEN', '');                              // AI（MCP）の窓口の合言葉。空なら窓口は閉じている（docs/02_ai_mcp.md）

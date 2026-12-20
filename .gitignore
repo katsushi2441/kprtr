@@ -1,0 +1,5 @@
+outputs/
+*.sqlite
+kprtr_data/
+public/kprtr_config.php
+__pycache__/
