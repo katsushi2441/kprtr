@@ -307,6 +307,7 @@ function kp_ai_sds(string $text): array
          . "- evidence には根拠にした SDS の文を短く写す（3つまで）。\n"
          . '- 出力は次の形の JSON だけ: {"product":"製品名","maker":"会社名","components":[{"name":"トルエン","cas":"108-88-3","pct":30,"pct_text":"30%","no":"1-347","kanri":300}],"evidence":["…"]}';
     $body = array('model' => KP_AI_MODEL, 'temperature' => 0, 'max_tokens' => 1200, 'messages' => array(array('role' => 'system', 'content' => $sys), array('role' => 'user', 'content' => "SDS の本文:\n" . $text)));
+    if (str_starts_with((string)KP_AI_MODEL, 'gemma4')) $body['think'] = false;   // 考える途中の文で答えが切れないように
     $ch = curl_init(KP_AI_URL);
     curl_setopt_array($ch, array(CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 150, CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_HTTPHEADER => array_values(array_filter(array('Content-Type: application/json', KP_AI_KEY !== '' ? 'Authorization: Bearer ' . KP_AI_KEY : '')))));
@@ -607,6 +608,7 @@ function kp_page_product(int $id): void
     $used = kp_all('SELECT u.fy, s.name sname, u.site_id, COUNT(*) n FROM usages u JOIN sites s ON s.id = u.site_id WHERE u.product_id = ? GROUP BY u.fy, u.site_id ORDER BY u.fy DESC', array($id));
     kp_head($p['name'] . '｜Kurage PRTR・WDS 台帳'); kp_top('products');
     echo '<p class="mut" style="margin:4px 0"><a href="' . h(kp_u('products')) . '">← 製品の一覧</a></p>';
+    if (!empty($_GET['e'])) echo '<div class="err">' . h((string)$_GET['e']) . '</div>';   // SDS を付けられなかったとき（大きすぎる・PDF でない）
     echo '<div class="card"><h1>' . h($p['name']) . '</h1><dl class="meta"><dt>メーカー</dt><dd>' . h($p['maker']) . '</dd><dt>SDS</dt><dd>' . ($p['sds_name'] && is_file(kp_dir() . '/sds/' . $id . '.pdf') ? '<a href="' . h(kp_u('sds', array('id' => $id))) . '" target="_blank">' . h($p['sds_name']) . '</a>' : '（未登録）') . ($p['sds_date'] ? '　作成・改訂 ' . h($p['sds_date']) : '') . '</dd>'
        . ($p['note'] ? '<dt>メモ</dt><dd style="white-space:pre-wrap">' . h($p['note']) . '</dd>' : '') . '</dl>';
     echo '<p class="noprint" style="margin-top:10px"><a class="btn gray sm" href="' . h(kp_u('product_edit', array('id' => $id))) . '">製品と成分を直す</a></p></div>';
@@ -1262,6 +1264,7 @@ function kp_api_mcp(): void
         $res = array('id' => (int)$v['wds_id'], 'version' => (int)$v['ver'], 'data' => json_decode($v['data'], true), 'history' => array_map(fn($x) => array('version' => (int)$x['ver'], 'date' => $x['created_at'], 'kind' => $x['change_kind'], 'note' => $x['change_note']), kp_all('SELECT * FROM wds_versions WHERE wds_id = ? ORDER BY ver', array((int)$v['wds_id']))));
     } elseif ($cmd === 'substance') {
         $q = kp_norm((string)($a['q'] ?? '')); $x = mb_convert_kana((string)($a['q'] ?? ''), 'as', 'UTF-8');
+        if (preg_match('/^([12])-(\d{1,3})$/', $x, $m)) $x = $m[1] . '-' . sprintf('%03d', (int)$m[2]);   // 「1-80」も「1-080」と同じに
         $res = array_values(array_map($sd, array_slice(array_filter(kp_substances(), fn($s) => $s['no'] === $x || (ctype_digit($x) && (int)$x === $s['kanri']) || ($q !== '' && str_contains(kp_norm($s['disp'] . '|' . $s['name'] . '|' . $s['alias']), $q))), 0, 50)));
         $res = array('substances' => $res, 'source' => KP_LAW_SOURCE . '（' . KP_SUBST_VERSION . '）', 'note' => 'CAS 登録番号は同梱していない。');
     } else { $out(400, array('ok' => false, 'error' => '知らない cmd です: ' . $cmd)); return; }
