@@ -402,7 +402,9 @@ function kp_foot(): void
 }
 function kp_csrf(): string { if (empty($_SESSION['kp_csrf'])) $_SESSION['kp_csrf'] = bin2hex(random_bytes(16)); return '<input type="hidden" name="csrf" value="' . h($_SESSION['kp_csrf']) . '">'; }
 function kp_csrf_ok(): bool { return isset($_SESSION['kp_csrf'], $_POST['csrf']) && hash_equals((string)$_SESSION['kp_csrf'], (string)$_POST['csrf']); }
-function kp_in(): bool { return KP_DEMO || !empty($_SESSION['kp_in']); }
+// ログインの印は、置いたフォルダと合言葉から作る（同じホストに複数置いても混ざらない・合言葉を変えると入り直し）
+function kp_fp(): string { return hash('sha256', __DIR__ . "\0" . (string)KP_PASS); }
+function kp_in(): bool { return KP_DEMO || (isset($_SESSION['kp_in']) && hash_equals(kp_fp(), (string)$_SESSION['kp_in'])); }
 function kp_post(): bool { return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'; }
 function kp_404(): void { http_response_code(404); kp_head('見つかりません｜Kurage PRTR・WDS 台帳'); kp_top(''); echo '<div class="card"><h1>見つかりません</h1><a class="btn" href="' . h(kp_u()) . '">ホームへ</a></div>'; kp_foot(); }
 function kp_lv(string $lv): string { return '<span class="lv ' . h($lv) . '">' . h(array('over' => '目安以上', 'near' => '目安に近い', 'ok' => '目安未満', 'dxn' => '施設で判定', 'yes' => '届出の対象になりそう', 'no' => '要件に当たらない', 'unk' => '判定できない')[$lv] ?? $lv) . '</span>'; }
@@ -433,7 +435,7 @@ function kp_ctx_bar(string $p, int $fy, int $sid, array $sites, array $extra = a
 
 /* ================= 入口 ================= */
 if (PHP_SAPI !== 'cli' || getenv('KP_WEB_TEST')) {
-    session_name('kprtr'); session_start();
+    session_name('kprtr_' . substr(hash('sha256', __DIR__), 0, 12)); session_start();
     $p = (string)($_GET['p'] ?? '');
     if (($_GET['api'] ?? '') === 'mcp') { kp_api_mcp(); exit; }
     if ($p === 'login' || !kp_in()) { kp_page_login(); exit; }
@@ -466,7 +468,7 @@ function kp_page_login(): void
 {
     $err = '';
     if (kp_post()) {
-        if (KP_PASS !== '' && hash_equals((string)KP_PASS, (string)($_POST['pass'] ?? ''))) { session_regenerate_id(true); $_SESSION['kp_in'] = 1; header('Location: ' . kp_u()); return; }
+        if (KP_PASS !== '' && hash_equals((string)KP_PASS, (string)($_POST['pass'] ?? ''))) { session_regenerate_id(true); $_SESSION['kp_in'] = kp_fp(); header('Location: ' . kp_u()); return; }
         $err = KP_PASS === '' ? '合言葉（KP_PASS）が設定されていません。kprtr_config.php に書いてください。' : '合言葉が違います。';
         usleep(600000);
     }
